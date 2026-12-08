@@ -1,11 +1,14 @@
 from flask import Flask, request, Response, stream_with_context, jsonify
 from chatbot import buat_sesi, stream_reply
 from bmkg import gempa_terbaru, gempa_sebagai_teks
+from darurat import cek_darurat, PESAN_DARURAT
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 
 # Menyimpan sesi chat per pengguna (selama server menyala)
 SESI = {}
+
+KATA_KUNCI_TERBARU = ["terbaru", "terkini", "barusan", "baru saja", "hari ini", "tadi"]
 
 
 def ambil_sesi(session_id):
@@ -13,8 +16,6 @@ def ambil_sesi(session_id):
     if session_id not in SESI:
         SESI[session_id] = buat_sesi()
     return SESI[session_id]
-
-KATA_KUNCI_TERBARU = ["terbaru", "terkini", "barusan", "baru saja", "hari ini", "tadi"]
 
 
 def tambahkan_data_bmkg(pesan):
@@ -44,10 +45,26 @@ def chat():
 
     sesi = ambil_sesi(session_id)
     pesan_lengkap = tambahkan_data_bmkg(pesan)
-    return Response(
-        stream_with_context(stream_reply(sesi, pesan_lengkap)),
+    darurat = cek_darurat(pesan)
+
+    def alur_jawaban():
+        if darurat:
+            yield PESAN_DARURAT  # tampil duluan, tanpa menunggu AI
+        try:
+            yield from stream_reply(sesi, pesan_lengkap)
+        except Exception as e:
+            print("ERROR saat menjawab:", repr(e))  # muncul di terminal
+            SESI.pop(session_id, None)  # reset sesi yang rusak
+            yield ("(Maaf, terjadi kesalahan di server. Percakapan direset, "
+                   f"silakan kirim ulang pertanyaanmu. [detail: {e}])")
+
+    respons = Response(
+        stream_with_context(alur_jawaban()),
         mimetype="text/plain; charset=utf-8",
     )
+    # Penanda untuk frontend: tampilkan banner merah jika "1"
+    respons.headers["X-Darurat"] = "1" if darurat else "0"
+    return respons
 
 
 @app.route("/api/reset", methods=["POST"])
@@ -57,12 +74,14 @@ def reset():
     SESI.pop(data.get("session_id"), None)
     return jsonify({"ok": True})
 
+
 @app.route("/api/gempa")
 def api_gempa():
     data = gempa_terbaru()
     if data is None:
         return jsonify({"error": "Data BMKG sedang tidak tersedia"}), 503
     return jsonify(data)
+
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
