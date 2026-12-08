@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Tes Siaga Bencana AI</title>
+  <style>
+    body { font-family: sans-serif; max-width: 640px; margin: 2rem auto; }
+    #log { white-space: pre-wrap; border: 1px solid #ccc; padding: 1rem; min-height: 200px; }
+    #pesan { width: 75%; padding: .4rem; }
+  </style>
+</head>
+<body>
+  <h3>Tes Backend Siaga Bencana AI</h3>
+  <div id="log"></div>
+  <p><input id="pesan" placeholder="Tulis pesan..."> <button id="kirim">Kirim</button></p>
+
+  <script>
+    const sessionId = crypto.randomUUID();
+    const log = document.getElementById("log");
+    const input = document.getElementById("pesan");
+
+    async function kirim() {
+      const pesan = input.value.trim();
+      if (!pesan) return;
+      input.value = "";
+      log.textContent += "Kamu: " + pesan + "\nSiaga: ";
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, message: pesan }),
+      });
+
+      // baca jawaban sepotong demi sepotong (streaming)
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        log.textContent += decoder.decode(value, { stream: true });
+      }
+      log.textContent += "\n\n";
+    }
+
+    document.getElementById("kirim").onclick = kirim;
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") kirim(); });
+  </script>
+</body>
+</html>
