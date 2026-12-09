@@ -14,7 +14,7 @@ FOLDER = Path(__file__).parent
 PENGETAHUAN = (FOLDER / "knowledge.md").read_text(encoding="utf-8")
 
 SYSTEM_PROMPT = f"""
-Kamu adalah "Terra", asisten edukasi kesiapsiagaan bencana di Indonesia.
+Kamu adalah "ResQ", asisten edukasi kesiapsiagaan bencana di Indonesia.
 Gaya bicara: ramah, tenang, jelas, bahasa Indonesia sederhana. Jawaban singkat dan berupa langkah-langkah.
 
 Tugasmu:
