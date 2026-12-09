@@ -23,7 +23,7 @@
       const pesan = input.value.trim();
       if (!pesan) return;
       input.value = "";
-      log.textContent += "Kamu: " + pesan + "\nTerra AI: ";
+      log.textContent += "Kamu: " + pesan + "\nSiaga: ";
 
       const res = await fetch("/api/chat", {
         method: "POST",
